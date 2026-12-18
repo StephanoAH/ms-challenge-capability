@@ -6,7 +6,6 @@ import com.pragma.capability.domain.spi.CapabilityPersistencePort;
 import com.pragma.capability.domain.spi.TechnologyGatewayPort;
 import com.pragma.capability.domain.usecase.CapabilityUseCase;
 import com.pragma.capability.infrastructure.adapters.persistenceadapter.CapabilityPersistenceAdapter;
-import com.pragma.capability.infrastructure.adapters.persistenceadapter.entity.CapabilityBootcampEntity;
 import com.pragma.capability.infrastructure.adapters.persistenceadapter.entity.CapabilityEntity;
 import com.pragma.capability.infrastructure.adapters.persistenceadapter.mapper.CapabilityEntityMapper;
 import com.pragma.capability.infrastructure.adapters.persistenceadapter.repository.CapabilityBootcampRepository;
