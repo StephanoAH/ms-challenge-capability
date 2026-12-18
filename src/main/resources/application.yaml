@@ -40,3 +40,7 @@ management:
       enabled: true
     diskspace:
       enabled: false
+
+services:
+  person:
+    url: ${PERSON_SERVICE_URL:http://localhost:8084}

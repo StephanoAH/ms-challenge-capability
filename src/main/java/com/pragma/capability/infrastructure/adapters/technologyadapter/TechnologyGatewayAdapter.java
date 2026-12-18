@@ -47,6 +47,7 @@ public class TechnologyGatewayAdapter implements TechnologyGatewayPort {
                         .queryParam("ids", idsParam)
                         .build())
                 .header(X_MESSAGE_ID, messageId != null ? messageId : "")
+                .header("X-Internal-Call", "true")
                 .retrieve()
                 .bodyToMono(TECH_LIST_TYPE)
                 .flatMapMany(response -> {
@@ -66,6 +67,7 @@ public class TechnologyGatewayAdapter implements TechnologyGatewayPort {
         return technologyWebClient.post()
                 .uri("/api/v1/technologies/capabilities/{capabilityId}", capabilityId)
                 .header(X_MESSAGE_ID, messageId != null ? messageId : "")
+                .header("X-Internal-Call", "true")
                 .contentType(MediaType.APPLICATION_JSON)
                 .bodyValue(new AssociateTechnologiesRequest(technologyIds))
                 .retrieve()
@@ -92,6 +94,7 @@ public class TechnologyGatewayAdapter implements TechnologyGatewayPort {
                         .queryParam("capabilityIds", idsParam)
                         .build())
                 .header(X_MESSAGE_ID, messageId != null ? messageId : "")
+                .header("X-Internal-Call", "true")
                 .retrieve()
                 .bodyToMono(CAP_TECH_BATCH_TYPE)
                 .map(response -> {
@@ -102,7 +105,7 @@ public class TechnologyGatewayAdapter implements TechnologyGatewayPort {
                             item -> item.getTechnologies() == null
                                     ? Collections.<TechnologySummary>emptyList()
                                     : item.getTechnologies().stream()
-                                    .map(t -> new TechnologySummary(t.getId(), t.getName()))
+                                    .map(technology -> new TechnologySummary(technology.getId(), technology.getName()))
                                     .toList()
                     ));
                 })
@@ -117,6 +120,7 @@ public class TechnologyGatewayAdapter implements TechnologyGatewayPort {
         return technologyWebClient.delete()
                 .uri("/api/v1/technologies/capabilities/{capabilityId}", capabilityId)
                 .header(X_MESSAGE_ID, messageId != null ? messageId : "")
+                .header("X-Internal-Call", "true")
                 .retrieve()
                 .toBodilessEntity()
                 .then()

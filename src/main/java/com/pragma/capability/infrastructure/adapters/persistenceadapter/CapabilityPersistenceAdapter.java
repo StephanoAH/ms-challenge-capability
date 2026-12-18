@@ -136,7 +136,7 @@ public class CapabilityPersistenceAdapter implements CapabilityPersistencePort {
                             .map(capById -> links.stream().collect(Collectors.groupingBy(
                                     CapabilityBootcampEntity::getIdBootcamp,
                                     Collectors.mapping(
-                                            l -> capById.get(l.getIdCapability()),
+                                            link -> capById.get(link.getIdCapability()),
                                             Collectors.filtering(Objects::nonNull, Collectors.toList())
                                     )
                             )));

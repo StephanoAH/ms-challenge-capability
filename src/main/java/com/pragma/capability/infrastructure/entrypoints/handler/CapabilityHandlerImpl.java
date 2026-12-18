@@ -146,9 +146,9 @@ public class CapabilityHandlerImpl {
         }
         try {
             List<Long> ids = rawValues.stream()
-                    .flatMap(v -> Arrays.stream(v.split(",")))
+                    .flatMap(rawValue -> Arrays.stream(rawValue.split(",")))
                     .map(String::trim)
-                    .filter(s -> !s.isEmpty())
+                    .filter(token -> !token.isEmpty())
                     .map(Long::parseLong)
                     .toList();
             return Mono.just(ids);
