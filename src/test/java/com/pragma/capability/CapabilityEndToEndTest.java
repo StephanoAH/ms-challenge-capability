@@ -6,8 +6,10 @@ import com.pragma.capability.domain.spi.CapabilityPersistencePort;
 import com.pragma.capability.domain.spi.TechnologyGatewayPort;
 import com.pragma.capability.domain.usecase.CapabilityUseCase;
 import com.pragma.capability.infrastructure.adapters.persistenceadapter.CapabilityPersistenceAdapter;
+import com.pragma.capability.infrastructure.adapters.persistenceadapter.entity.CapabilityBootcampEntity;
 import com.pragma.capability.infrastructure.adapters.persistenceadapter.entity.CapabilityEntity;
 import com.pragma.capability.infrastructure.adapters.persistenceadapter.mapper.CapabilityEntityMapper;
+import com.pragma.capability.infrastructure.adapters.persistenceadapter.repository.CapabilityBootcampRepository;
 import com.pragma.capability.infrastructure.adapters.persistenceadapter.repository.CapabilityRepository;
 import com.pragma.capability.infrastructure.entrypoints.RouterRest;
 import com.pragma.capability.infrastructure.entrypoints.dto.CapabilityRequestDTO;
@@ -47,6 +49,9 @@ class CapabilityEndToEndTest {
     private CapabilityRepository capabilityRepository;
 
     @Mock
+    private CapabilityBootcampRepository capabilityBootcampRepository;
+
+    @Mock
     private TechnologyGatewayPort technologyGatewayPort;
 
     private WebTestClient webTestClient;
@@ -56,7 +61,8 @@ class CapabilityEndToEndTest {
         CapabilityEntityMapper entityMapper = Mappers.getMapper(CapabilityEntityMapper.class);
         CapabilityMapper entryMapper = Mappers.getMapper(CapabilityMapper.class);
 
-        CapabilityPersistencePort persistencePort = new CapabilityPersistenceAdapter(capabilityRepository, entityMapper);
+        CapabilityPersistencePort persistencePort = new CapabilityPersistenceAdapter(
+                capabilityRepository, capabilityBootcampRepository, entityMapper);
         CapabilityServicePort servicePort = new CapabilityUseCase(persistencePort, technologyGatewayPort);
         CapabilityHandlerImpl handler = new CapabilityHandlerImpl(servicePort, entryMapper);
         RouterFunction<ServerResponse> router = new RouterRest().routerFunction(handler);

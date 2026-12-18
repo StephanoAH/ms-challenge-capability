@@ -4,6 +4,7 @@ import com.pragma.capability.domain.api.CapabilityServicePort;
 import com.pragma.capability.domain.enums.TechnicalMessage;
 import com.pragma.capability.domain.exceptions.BusinessException;
 import com.pragma.capability.domain.exceptions.TechnicalException;
+import com.pragma.capability.infrastructure.entrypoints.dto.AssociateCapabilitiesRequestDTO;
 import com.pragma.capability.infrastructure.entrypoints.dto.CapabilityRequestDTO;
 import com.pragma.capability.infrastructure.entrypoints.mapper.CapabilityMapper;
 import com.pragma.capability.infrastructure.entrypoints.util.APIResponse;
@@ -21,6 +22,8 @@ import reactor.core.publisher.Mono;
 import reactor.util.context.Context;
 
 import java.time.Instant;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
 
@@ -67,6 +70,91 @@ public class CapabilityHandlerImpl {
                         TechnicalMessage.CAPABILITIES_FOUND, pageDTO))
                 .contextWrite(Context.of(X_MESSAGE_ID, messageId))
                 .transform(mono -> handleErrors(mono, messageId));
+    }
+
+    public Mono<ServerResponse> getCapabilitiesByIds(ServerRequest request) {
+        String messageId = resolveMessageId(request);
+        return parseIdListParam(request, "ids")
+                .flatMapMany(ids -> capabilityServicePort.getCapabilitiesByIds(ids, messageId))
+                .map(capabilityMapper::toResponseDTO)
+                .collectList()
+                .flatMap(list -> buildSuccessResponse(HttpStatus.OK, messageId,
+                        TechnicalMessage.CAPABILITIES_FOUND, list))
+                .contextWrite(Context.of(X_MESSAGE_ID, messageId))
+                .transform(mono -> handleErrors(mono, messageId));
+    }
+
+    public Mono<ServerResponse> associateCapabilitiesToBootcamp(ServerRequest request) {
+        String messageId = resolveMessageId(request);
+        return parsePathLong(request, "bootcampId", TechnicalMessage.INVALID_BOOTCAMP_ID)
+                .flatMap(bootcampId -> request.bodyToMono(AssociateCapabilitiesRequestDTO.class)
+                        .switchIfEmpty(Mono.error(new BusinessException(TechnicalMessage.INVALID_REQUEST)))
+                        .flatMap(body -> capabilityServicePort.associateCapabilitiesToBootcamp(
+                                bootcampId, body.getCapabilityIds(), messageId)))
+                .then(Mono.defer(() -> buildSuccessResponse(HttpStatus.CREATED, messageId,
+                        TechnicalMessage.BOOTCAMP_CAPABILITIES_ASSOCIATED, null)))
+                .contextWrite(Context.of(X_MESSAGE_ID, messageId))
+                .transform(mono -> handleErrors(mono, messageId));
+    }
+
+    public Mono<ServerResponse> getCapabilitiesByBootcampId(ServerRequest request) {
+        String messageId = resolveMessageId(request);
+        return parsePathLong(request, "bootcampId", TechnicalMessage.INVALID_BOOTCAMP_ID)
+                .flatMapMany(bootcampId -> capabilityServicePort.getCapabilitiesByBootcampId(bootcampId, messageId))
+                .map(capabilityMapper::toResponseDTO)
+                .collectList()
+                .flatMap(list -> buildSuccessResponse(HttpStatus.OK, messageId,
+                        TechnicalMessage.CAPABILITIES_FOUND, list))
+                .contextWrite(Context.of(X_MESSAGE_ID, messageId))
+                .transform(mono -> handleErrors(mono, messageId));
+    }
+
+    public Mono<ServerResponse> getCapabilitiesByBootcampIds(ServerRequest request) {
+        String messageId = resolveMessageId(request);
+        return parseIdListParam(request, "bootcampIds")
+                .flatMapMany(ids -> capabilityServicePort.getCapabilitiesByBootcampIds(ids, messageId))
+                .map(capabilityMapper::toBootcampCapabilitiesDTO)
+                .collectList()
+                .flatMap(list -> buildSuccessResponse(HttpStatus.OK, messageId,
+                        TechnicalMessage.CAPABILITIES_FOUND, list))
+                .contextWrite(Context.of(X_MESSAGE_ID, messageId))
+                .transform(mono -> handleErrors(mono, messageId));
+    }
+
+    public Mono<ServerResponse> deleteCapabilitiesByBootcampId(ServerRequest request) {
+        String messageId = resolveMessageId(request);
+        return parsePathLong(request, "bootcampId", TechnicalMessage.INVALID_BOOTCAMP_ID)
+                .flatMap(bootcampId -> capabilityServicePort.deleteCapabilitiesByBootcampId(bootcampId, messageId))
+                .then(Mono.defer(() -> buildSuccessResponse(HttpStatus.OK, messageId,
+                        TechnicalMessage.BOOTCAMP_CAPABILITIES_DELETED, null)))
+                .contextWrite(Context.of(X_MESSAGE_ID, messageId))
+                .transform(mono -> handleErrors(mono, messageId));
+    }
+
+    private Mono<Long> parsePathLong(ServerRequest request, String name, TechnicalMessage errorMessage) {
+        try {
+            return Mono.just(Long.parseLong(request.pathVariable(name)));
+        } catch (NumberFormatException ex) {
+            return Mono.error(new BusinessException(errorMessage));
+        }
+    }
+
+    private Mono<List<Long>> parseIdListParam(ServerRequest request, String paramName) {
+        List<String> rawValues = request.queryParams().get(paramName);
+        if (rawValues == null || rawValues.isEmpty()) {
+            return Mono.just(Collections.emptyList());
+        }
+        try {
+            List<Long> ids = rawValues.stream()
+                    .flatMap(v -> Arrays.stream(v.split(",")))
+                    .map(String::trim)
+                    .filter(s -> !s.isEmpty())
+                    .map(Long::parseLong)
+                    .toList();
+            return Mono.just(ids);
+        } catch (NumberFormatException ex) {
+            return Mono.error(new BusinessException(TechnicalMessage.INVALID_PARAMETERS));
+        }
     }
 
     private Mono<Integer> parseIntQueryParam(ServerRequest request, String paramName, int defaultValue) {
@@ -156,7 +244,7 @@ public class CapabilityHandlerImpl {
     private HttpStatus resolveHttpStatus(TechnicalMessage technicalMessage) {
         return switch (technicalMessage) {
             case CAPABILITY_ALREADY_EXISTS -> HttpStatus.CONFLICT;
-            case TECHNOLOGIES_NOT_FOUND -> HttpStatus.NOT_FOUND;
+            case TECHNOLOGIES_NOT_FOUND, CAPABILITIES_NOT_FOUND -> HttpStatus.NOT_FOUND;
             default -> HttpStatus.BAD_REQUEST;
         };
     }
