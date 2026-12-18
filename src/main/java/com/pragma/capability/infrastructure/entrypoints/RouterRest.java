@@ -7,6 +7,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.enums.ParameterIn;
 import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.ExampleObject;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.parameters.RequestBody;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -51,7 +52,13 @@ public class RouterRest {
                             },
                             requestBody = @RequestBody(
                                     required = true,
-                                    content = @Content(schema = @Schema(implementation = CapabilityRequestDTO.class))
+                                    content = @Content(
+                                            schema = @Schema(implementation = CapabilityRequestDTO.class),
+                                            examples = @ExampleObject(
+                                                    name = "Registrar capacidad (solo ADMIN)",
+                                                    value = "{\"name\":\"Backend Java\",\"description\":\"Desarrollo de microservicios reactivos en Java\",\"technologyIds\":[1,2,3]}"
+                                            )
+                                    )
                             ),
                             responses = {
                                     @ApiResponse(responseCode = "201", description = "Capacidad creada exitosamente",
