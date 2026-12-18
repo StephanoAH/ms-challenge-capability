@@ -4,11 +4,13 @@ import com.pragma.capability.domain.api.CapabilityServicePort;
 import com.pragma.capability.domain.constants.Constants;
 import com.pragma.capability.domain.enums.TechnicalMessage;
 import com.pragma.capability.domain.exceptions.BusinessException;
+import com.pragma.capability.domain.model.BootcampCapabilities;
 import com.pragma.capability.domain.model.Capability;
 import com.pragma.capability.domain.model.PageResult;
 import com.pragma.capability.domain.model.TechnologySummary;
 import com.pragma.capability.domain.spi.CapabilityPersistencePort;
 import com.pragma.capability.domain.spi.TechnologyGatewayPort;
+import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 import java.util.Collections;
@@ -62,6 +64,94 @@ public class CapabilityUseCase implements CapabilityServicePort {
             return listSortedByName(page, size, ascending, messageId);
         }
         return listSortedByTechnologyCount(page, size, ascending, messageId);
+    }
+
+    @Override
+    public Flux<Capability> getCapabilitiesByIds(List<Long> ids, String messageId) {
+        if (ids == null || ids.isEmpty()) {
+            return Flux.empty();
+        }
+        return capabilityPersistencePort.findAllByIds(ids)
+                .collectList()
+                .flatMapMany(caps -> enrichListWithTechnologies(caps, messageId));
+    }
+
+    @Override
+    public Mono<Void> associateCapabilitiesToBootcamp(Long bootcampId, List<Long> capabilityIds, String messageId) {
+        if (bootcampId == null || bootcampId <= 0) {
+            return Mono.error(new BusinessException(TechnicalMessage.INVALID_BOOTCAMP_ID));
+        }
+        if (capabilityIds == null || capabilityIds.isEmpty()) {
+            return Mono.error(new BusinessException(TechnicalMessage.CAPABILITY_IDS_REQUIRED));
+        }
+        Set<Long> uniqueIds = new HashSet<>(capabilityIds);
+        if (uniqueIds.size() != capabilityIds.size() || uniqueIds.contains(null)) {
+            return Mono.error(new BusinessException(TechnicalMessage.DUPLICATE_CAPABILITY_IDS));
+        }
+        return capabilityPersistencePort.findAllByIds(capabilityIds)
+                .collectList()
+                .flatMap(found -> {
+                    if (found.size() != uniqueIds.size()) {
+                        return Mono.error(new BusinessException(TechnicalMessage.CAPABILITIES_NOT_FOUND));
+                    }
+                    return capabilityPersistencePort.saveBootcampCapabilities(bootcampId, capabilityIds);
+                });
+    }
+
+    @Override
+    public Flux<Capability> getCapabilitiesByBootcampId(Long bootcampId, String messageId) {
+        if (bootcampId == null || bootcampId <= 0) {
+            return Flux.error(new BusinessException(TechnicalMessage.INVALID_BOOTCAMP_ID));
+        }
+        return capabilityPersistencePort.findByBootcampId(bootcampId)
+                .collectList()
+                .flatMapMany(caps -> enrichListWithTechnologies(caps, messageId));
+    }
+
+    @Override
+    public Flux<BootcampCapabilities> getCapabilitiesByBootcampIds(List<Long> bootcampIds, String messageId) {
+        if (bootcampIds == null || bootcampIds.isEmpty()) {
+            return Flux.empty();
+        }
+        return capabilityPersistencePort.findByBootcampIds(bootcampIds)
+                .flatMapMany(capMap -> {
+                    List<Long> allCapIds = capMap.values().stream()
+                            .flatMap(List::stream)
+                            .map(Capability::id)
+                            .distinct()
+                            .toList();
+                    if (allCapIds.isEmpty()) {
+                        return Flux.fromIterable(bootcampIds)
+                                .map(bId -> new BootcampCapabilities(bId, Collections.emptyList()));
+                    }
+                    return technologyGatewayPort.getTechnologiesByCapabilityIds(allCapIds, messageId)
+                            .flatMapMany(techMap -> Flux.fromIterable(bootcampIds)
+                                    .map(bId -> {
+                                        List<Capability> caps = capMap.getOrDefault(bId, Collections.emptyList());
+                                        return new BootcampCapabilities(bId, enrichWithTechnologies(caps, techMap));
+                                    }));
+                });
+    }
+
+    @Override
+    public Mono<Void> deleteCapabilitiesByBootcampId(Long bootcampId, String messageId) {
+        if (bootcampId == null || bootcampId <= 0) {
+            return Mono.error(new BusinessException(TechnicalMessage.INVALID_BOOTCAMP_ID));
+        }
+        return capabilityPersistencePort.detachBootcampAndFindOrphanCapabilityIds(bootcampId)
+                .flatMapMany(Flux::fromIterable)
+                .concatMap(orphanCapId -> technologyGatewayPort.deleteTechnologiesByCapabilityId(orphanCapId, messageId)
+                        .then(capabilityPersistencePort.deleteById(orphanCapId)))
+                .then();
+    }
+
+    private Flux<Capability> enrichListWithTechnologies(List<Capability> caps, String messageId) {
+        if (caps.isEmpty()) {
+            return Flux.empty();
+        }
+        List<Long> capIds = caps.stream().map(Capability::id).toList();
+        return technologyGatewayPort.getTechnologiesByCapabilityIds(capIds, messageId)
+                .flatMapMany(techMap -> Flux.fromIterable(enrichWithTechnologies(caps, techMap)));
     }
 
     private Mono<List<TechnologySummary>> verifyTechnologiesExist(List<Long> technologyIds, String messageId) {

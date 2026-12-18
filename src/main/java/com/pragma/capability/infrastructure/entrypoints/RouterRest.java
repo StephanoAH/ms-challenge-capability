@@ -19,8 +19,12 @@ import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.reactive.function.server.RouterFunction;
 import org.springframework.web.reactive.function.server.ServerResponse;
 
+import static com.pragma.capability.infrastructure.entrypoints.util.Constants.BOOTCAMP_CAPABILITIES_BATCH_PATH;
+import static com.pragma.capability.infrastructure.entrypoints.util.Constants.BOOTCAMP_CAPABILITIES_PATH;
+import static com.pragma.capability.infrastructure.entrypoints.util.Constants.CAPABILITIES_BY_IDS_PATH;
 import static com.pragma.capability.infrastructure.entrypoints.util.Constants.CAPABILITIES_PATH;
 import static com.pragma.capability.infrastructure.entrypoints.util.Constants.X_MESSAGE_ID;
+import static org.springframework.web.reactive.function.server.RequestPredicates.DELETE;
 import static org.springframework.web.reactive.function.server.RequestPredicates.GET;
 import static org.springframework.web.reactive.function.server.RequestPredicates.POST;
 import static org.springframework.web.reactive.function.server.RouterFunctions.route;
@@ -90,6 +94,11 @@ public class RouterRest {
     })
     public RouterFunction<ServerResponse> routerFunction(CapabilityHandlerImpl capabilityHandler) {
         return route(POST(CAPABILITIES_PATH), capabilityHandler::registerCapability)
-                .andRoute(GET(CAPABILITIES_PATH), capabilityHandler::listCapabilities);
+                .andRoute(GET(CAPABILITIES_PATH), capabilityHandler::listCapabilities)
+                .andRoute(GET(CAPABILITIES_BY_IDS_PATH), capabilityHandler::getCapabilitiesByIds)
+                .andRoute(POST(BOOTCAMP_CAPABILITIES_PATH), capabilityHandler::associateCapabilitiesToBootcamp)
+                .andRoute(GET(BOOTCAMP_CAPABILITIES_PATH), capabilityHandler::getCapabilitiesByBootcampId)
+                .andRoute(GET(BOOTCAMP_CAPABILITIES_BATCH_PATH), capabilityHandler::getCapabilitiesByBootcampIds)
+                .andRoute(DELETE(BOOTCAMP_CAPABILITIES_PATH), capabilityHandler::deleteCapabilitiesByBootcampId);
     }
 }

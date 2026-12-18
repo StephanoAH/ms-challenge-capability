@@ -111,4 +111,18 @@ public class TechnologyGatewayAdapter implements TechnologyGatewayPort {
                     return new TechnicalException(ex, TechnicalMessage.INTERNAL_ERROR_IN_ADAPTERS);
                 });
     }
+
+    @Override
+    public Mono<Void> deleteTechnologiesByCapabilityId(Long capabilityId, String messageId) {
+        return technologyWebClient.delete()
+                .uri("/api/v1/technologies/capabilities/{capabilityId}", capabilityId)
+                .header(X_MESSAGE_ID, messageId != null ? messageId : "")
+                .retrieve()
+                .toBodilessEntity()
+                .then()
+                .onErrorMap(ex -> !(ex instanceof BusinessException), ex -> {
+                    log.error("Error deleting orphan technologies for capabilityId={} messageId={}", capabilityId, messageId, ex);
+                    return new TechnicalException(ex, TechnicalMessage.INTERNAL_ERROR_IN_ADAPTERS);
+                });
+    }
 }
